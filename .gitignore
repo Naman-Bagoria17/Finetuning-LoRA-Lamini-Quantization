@@ -1,0 +1,61 @@
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Build
+build/
+dist/
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Type checking
+.mypy_cache/
+
+# Ruff
+.ruff_cache/
+
+# Logs
+*.log
+
+# Cache
+.cache/
+
+# Model artifacts
+checkpoints/
+models/
+*.ckpt
+*.h5
+*.keras
+*.safetensors
+*.bin
+
+# TensorBoard
+runs/
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Python version
+.python-version

@@ -1,0 +1,92 @@
+--------Full precision and Half precision--------
+Full precision (FP32) stores numbers using 32 bits, making calculations more accurate but using more memory and computing power. Half precision (FP16) stores numbers using 16 bits, so it uses less memory and runs much faster, especially on GPUs, but it sacrifices a little accuracy. In AI, FP16 is commonly used because it speeds up training and inference while usually giving almost the same results as FP32.
+
+--------Quantization--------
+Quantization is the process of reducing the precision of a model's weights and calculations, such as converting them from FP32 or FP16 to INT8 or INT4. This makes the model smaller, faster, and use less memory, allowing it to run on devices with limited resources, though it may lose a small amount of accuracy depending on how aggressively it is quantized.
+
+--------Calibration--------
+Calibration is the process of using a small set of sample data to help a quantized model decide the best range of values before converting from high precision (like FP32) to lower precision (like INT8). This reduces accuracy loss by ensuring the model maps numbers correctly during quantization.
+Suppose a model has values ranging from -100 to 100, but during real usage, most values are actually between -10 and 10. During calibration, we run a few sample inputs through the model and discover this smaller range. The quantization process then maps -10 to 10 into INT8 instead of -100 to 100, preserving much more detail and giving better accuracy after quantization.
+
+----Symmetric quantization----
+
+Symmetric quantization uses only a scale factor to convert floating-point values into lower-precision integers. It assumes the data is evenly distributed across the range, so no zero point is required. It is simple, fast, and commonly used when the data is symmetric.
+
+Example:
+
+Original range:
+0 → 1000
+
+Quantized range (UINT8):
+0 → 255
+
+Scale = (1000 - 0) / (255 - 0)
+      = 1000 / 255
+      = 3.92
+
+Suppose the original value is:
+250
+
+Quantized value:
+round(250 / 3.92) = 64
+
+Notice that only the scale factor is used to convert the value.
+
+
+--------Asymmetric quantization--------
+
+Asymmetric quantization uses both a scale factor and a zero point because the data is not evenly distributed and may be skewed to one side. The zero point shifts the values so they fit correctly into the quantized range, reducing accuracy loss.
+
+Example:
+
+Original range:
+-20 → 1000
+
+Quantized range (UINT8):
+0 → 255
+
+Scale = (1000 - (-20)) / 255
+      = 1020 / 255
+      = 4
+
+Zero point = 5
+
+Suppose the original value is:
+-20
+
+Quantized value:
+round(-20 / 4) + 5
+= -5 + 5
+= 0
+
+Notice that both the scale factor and the zero point are used to correctly map the shifted data into the 0–255 range.
+
+--------Post-Training Quantization (PTQ) vs Quantization-Aware Training (QAT)--------
+Post-Training Quantization (PTQ) quantizes a model after it has already been trained, without any retraining or fine-tuning. It is fast and easy but may cause a small drop in accuracy. Quantization-Aware Training (QAT) first takes a trained model, inserts fake quantization operations, and then fine-tunes the model while simulating low-precision arithmetic. This allows the model to adapt to quantization, so it usually achieves higher accuracy than PTQ, although it requires additional training time.
+
+
+--------LoRA--------
+LoRA (Low-Rank Adaptation) is a parameter-efficient fine-tuning technique in which the original pre-trained model weights are kept frozen. Instead of updating all the weights, LoRA learns only the changes (small additional weights) needed for the new task. During inference, these learned changes are added to the original weights to produce the fine-tuned model. This reduces memory usage, training time, and storage while achieving performance close to full fine-tuning.
+LoRA learns the changes by comparing the model's predictions with the correct answers during fine-tuning. The prediction error (loss) is calculated, and instead of updating the original model weights, only the small LoRA weights (delta weights) are updated using backpropagation and gradient descent. Over many training examples, these learned changes help the model perform the new task while keeping the original weights unchanged.
+So although it looks like every weight gets a delta added to it, LoRA does not learn each delta separately. Instead, it uses matrix decomposition to represent the delta weight matrix as the product of two small matrices. By training only these two small matrices, LoRA can reconstruct the required weight changes, reducing the number of trainable parameters while still updating the entire weight matrix effectively.
+LoRA never first creates or stores the full delta matrix and then decomposes it.
+Instead, it starts directly with two small matrices A and B. During training, only A and B are learned. The delta matrix is implicitly computed as:
+ΔW=BA
+Full fine-tuning: Learn every change individually.
+ΔW = [millions of trainable values]
+
+LoRA: Learn only two small matrices.
+Learn A and B
+      ↓
+ΔW = BA
+
+--------Domain-specific fine-tuning and Task-specific fine-tuning--------
+Domain-specific fine-tuning trains a pre-trained model on data from a particular domain or industry (such as healthcare, finance, or law) so it better understands the terminology, concepts, and language of that field. Example: Fine-tuning an LLM on medical textbooks and patient records to build a medical assistant.
+Task-specific fine-tuning trains a pre-trained model to perform one particular task, such as sentiment analysis, question answering, text summarization, or translation, using labeled examples for that task. Example: Fine-tuning an LLM on customer review datasets to classify reviews as positive or negative.
+
+--------QLoRA--------
+QLoRA (Quantized Low-Rank Adaptation) is an improved version of LoRA that first quantizes the pre-trained model (usually to 4-bit) to reduce memory usage and then applies LoRA for fine-tuning. The quantized model weights remain frozen, while only the small LoRA matrices (A and B) are trained. This allows very large language models to be fine-tuned on GPUs with limited memory while achieving performance close to full fine-tuning.
+In QLoRA, only the original pre-trained model weights are quantized (typically to 4-bit). The LoRA matrices (A and B) are not quantized during training—they are usually kept in FP16 or BF16 so they can be updated accurately using gradient descent. After training, if desired, they can be quantized later for deployment, but during QLoRA training, quantization is applied only to the frozen base model, not to A and B.
+
+---------Lamini--------
+Lamini is a platform that makes it easy to fine-tune and deploy Large Language Models (LLMs) without handling complex training code or infrastructure yourself. You upload your dataset, choose a base model, and Lamini takes care of the training, optimization, and deployment. It is mainly used to create custom AI models that perform better on specific tasks or company data with minimal effort.
